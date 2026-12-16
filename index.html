@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Calendar Andrea" />
+  <meta name="theme-color" content="#fff5f8" />
+  <title>Calendar Andrea (Manicurista)</title>
+
+  <!-- Fuente cursiva elegante -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+
+  <!-- Cliente oficial de Supabase para guardado permanente en la nube -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg-page: #fdf2f7;
+      --bg-iphone: #ffffff;
+      --pink-soft: #fff0f6;
+      --pink-light: #fce7f3;
+      --pink-border: #fbcfe8;
+      --pink-main: #ec4899;
+      --pink-dark: #be185d;
+      --text-main: #1f2937;
+      --text-muted: #6b7280;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      min-height: 100dvh;
+    }
+
+    /* Contenedor formato iPhone */
+    .iphone-frame {
+      width: 100%;
+      max-width: 430px;
+      min-height: 100dvh;
+      background: var(--bg-iphone);
+      display: flex;
+      flex-direction: column;
+      padding-top: max(14px, env(safe-area-inset-top));
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+      box-shadow: 0 0 30px rgba(236, 72, 153, 0.12);
+    }
+
+    /* Encabezado */
+    .header {
+      padding: 10px 16px 8px;
+      background: linear-gradient(180deg, #fff5f9 0%, #ffffff 100%);
+      border-bottom: 1px solid var(--pink-light);
+      text-align: center;
+    }
+
+    .brand-title {
+      font-family: 'Dancing Script', cursive;
+      font-size: 27px;
+      color: var(--pink-dark);
+      line-height: 1.15;
+      letter-spacing: 0.3px;
+    }
+
+    .status-bar {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--pink-main);
+      font-weight: 500;
+    }
+
+    .dot-online {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #10b981;
+      display: inline-block;
+    }
+
+    /* Barra de navegación del mes */
+    .month-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px 6px;
+    }
+
+    .month-label {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--pink-dark);
+      text-transform: capitalize;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-icon, .btn-today {
+      border: 1px solid var(--pink-border);
+      background: var(--pink-soft);
+      color: var(--pink-dark);
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-icon {
+      width: 34px;
+      height: 34px;
+      font-size: 18px;
+    }
+
+    .btn-today {
+      height: 34px;
+      padding: 0 11px;
+      font-size: 13px;
+    }
+
+    .btn-icon:active, .btn-today:active {
+      background: var(--pink-light);
+      transform: scale(0.96);
+    }
+
+    /* Días de la semana */
+    .weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      padding: 6px 8px 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--pink-main);
+      border-bottom: 1px solid var(--pink-light);
+    }
+
+    /* Cuadrícula del calendario */
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+      padding: 6px 8px;
+    }
+
+    .day-cell {
+      aspect-ratio: 1 / 1.08;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 2px;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .day-cell.empty {
+      pointer-events: none;
+      background: transparent;
+    }
+
+    .day-cell.is-holiday {
+      background: #fff8fb;
+      border-color: #fde2ef;
+    }
+
+    .day-cell.is-today .day-num {
+      background: var(--pink-light);
+      color: var(--pink-dark);
+      font-weight: 800;
+    }
+
+    .day-cell.is-selected {
+      background: var(--pink-soft);
+      border: 1.8px solid var(--pink-main);
+    }
+
+    .day-cell.is-selected .day-num {
+      background: var(--pink-main);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .day-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .day-indicators {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      width: 100%;
+    }
+
+    .holiday-dot {
+      font-size: 8px;
+      color: #db2777;
+      font-weight: 700;
+      max-width: 95%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .count-badge {
+      background: var(--pink-main);
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      line-height: 1.2;
+    }
+
+    /* Panel inferior del día seleccionado (estilo iPhone) */
+    .day-panel {
+      flex: 1;
+      margin: 6px 10px 0;
+      padding: 14px;
+      background: var(--pink-soft);
+      border: 1px solid var(--pink-border);
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .selected-date-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--pink-dark);
+      text-transform: capitalize;
+    }
+
+    .holiday-banner {
+      margin-top: 4px;
+      display: inline-block;
+      background: #ffffff;
+      border: 1px solid var(--pink-border);
+      color: var(--pink-dark);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .total-pill {
+      background: #ffffff;
+      color: var(--pink-dark);
+      border: 1px solid var(--pink-border);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Lista de personas agendadas ese día */
+    .booked-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .empty-day-msg {
+      font-size: 13px;
+      color: var(--text-muted);
+      background: rgba(255, 255, 255, 0.75);
+      padding: 10px 12px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .person-card {
+      background: #ffffff;
+      border: 1px solid var(--pink-border);
+      border-radius: 13px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .person-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-main);
+      word-break: break-word;
+    }
+
+    .person-index {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--pink-light);
+      color: var(--pink-dark);
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-delete {
+      border: 1px solid #fecdd3;
+      background: #fff1f2;
+      color: #e11d48;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 9px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-delete.confirming {
+      background: #e11d48;
+      color: #ffffff;
+      border-color: #e11d48;
+    }
+
+    /* Formulario de varios campos para agregar varias personas */
+    .multi-form {
+      background: #ffffff;
+      border: 1px solid var(--pink-border);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .form-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--pink-dark);
+    }
+
+    .inputs-container {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    /* font-size 16px evita que Safari en iPhone haga zoom automático */
+    .person-input {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 16px;
+      border: 1px solid var(--pink-border);
+      border-radius: 11px;
+      background: #fffafd;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .person-input:focus {
+      border-color: var(--pink-main);
+      background: #ffffff;
+    }
+
+    .form-buttons {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-add-field {
+      flex: 1;
+      padding: 11px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--pink-dark);
+      background: var(--pink-soft);
+      border: 1px dashed var(--pink-main);
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .btn-save {
+      flex: 1.4;
+      padding: 11px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--pink-main);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(236, 72, 153, 0.28);
+    }
+
+    .btn-save:active, .btn-add-field:active {
+      transform: scale(0.98);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--pink-dark);
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 6px 18px rgba(190, 24, 93, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <main class="iphone-frame">
+    <!-- Encabezado blanco y rosa en cursiva -->
+    <header class="header">
+      <h1 class="brand-title">Calendar Andrea (Manicurista)</h1>
+      <div class="status-bar">
+        <span class="dot-online"></span>
+        <span id="syncStatus">Nube conectada · Costa Rica</span>
+      </div>
+    </header>
+
+    <!-- Selector de mes y año -->
+    <section class="month-nav">
+      <div class="month-label" id="monthLabel"></div>
+      <div class="nav-actions">
+        <button class="btn-today" id="btnToday" type="button">Hoy</button>
+        <button class="btn-icon" id="btnPrev" type="button" aria-label="Mes anterior">‹</button>
+        <button class="btn-icon" id="btnNext" type="button" aria-label="Mes siguiente">›</button>
+      </div>
+    </section>
+
+    <!-- Días de la semana -->
+    <div class="weekdays">
+      <div>L</div>
+      <div>M</div>
+      <div>K</div>
+      <div>J</div>
+      <div>V</div>
+      <div>S</div>
+      <div>D</div>
+    </div>
+
+    <!-- Calendario mensual -->
+    <section class="calendar-grid" id="calendarGrid"></section>
+
+    <!-- Detalle y agendado múltiple del día seleccionado -->
+    <section class="day-panel">
+      <div class="panel-header">
+        <div>
+          <div class="selected-date-title" id="selectedDateTitle"></div>
+          <div id="holidayBadgeContainer"></div>
+        </div>
+        <span class="total-pill" id="totalCountPill">0 citas</span>
+      </div>
+
+      <!-- Personas guardadas en el día -->
+      <div class="booked-list" id="bookedList"></div>
+
+      <!-- Varios campos para agregar varias personas a la vez -->
+      <form class="multi-form" id="bookingForm">
+        <div class="form-title">Agendar personas en este día:</div>
+        <div class="inputs-container" id="inputsContainer"></div>
+        <div class="form-buttons">
+          <button type="button" class="btn-add-field" id="btnAddField">+ Otro campo</button>
+          <button type="submit" class="btn-save">Guardar citas</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <div class="toast" id="toast">Guardado correctamente</div>
+
+  <script>
+    /********************************************************************
+     * CONEXIÓN ACTIVA CON SUPABASE PARA QUE NUNCA SE BORRE EN VERCEL
+     ********************************************************************/
+    const SUPABASE_URL = "https://khydnysuvsjsowgnhfuz.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_ZZ12YNEVGFGbf8cZqXmqjQ_4xwhbq10";
+
+    const STORAGE_KEY = "calendar_andrea_citas_v1";
+    const DRAFT_KEY = "calendar_andrea_borrador_v1";
+
+    const supabaseClient =
+      SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+    // Estado principal
+    const today = new Date();
+    let currentYear = today.getFullYear();
+    let currentMonth = today.getMonth();
+    let selectedDateKey = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+    let appointments = loadLocalAppointments(); // { "YYYY-MM-DD": [{ id, name }] }
+    let pendingDeleteId = null;
+
+    // Utilidad: formato YYYY-MM-DD
+    function formatDateKey(year, month, day) {
+      const m = String(month + 1).padStart(2, "0");
+      const d = String(day).padStart(2, "0");
+      return `${year}-${m}-${d}`;
+    }
+
+    // Algoritmo exacto de Semana Santa + Feriados oficiales de Costa Rica para cualquier año
+    function getCostaRicaHolidays(year) {
+      const holidays = {
+        [`${year}-01-01`]: "Año Nuevo",
+        [`${year}-04-11`]: "Día de Juan Santamaría",
+        [`${year}-05-01`]: "Día del Trabajador",
+        [`${year}-07-25`]: "Anexión del Partido de Nicoya",
+        [`${year}-08-02`]: "Virgen de los Ángeles",
+        [`${year}-08-15`]: "Día de la Madre",
+        [`${year}-08-31`]: "Cultura Afrocostarricense",
+        [`${year}-09-15`]: "Día de la Independencia",
+        [`${year}-12-01`]: "Abolición del Ejército",
+        [`${year}-12-25`]: "Navidad"
+      };
+
+      // Cálculo de Pascua (Meeus/Jones/Butcher) para Jueves y Viernes Santo
+      const a = year % 19;
+      const b = Math.floor(year / 100);
+      const c = year % 100;
+      const d = Math.floor(b / 4);
+      const e = b % 4;
+      const f = Math.floor((b + 8) / 25);
+      const g = Math.floor((b - f + 1) / 3);
+      const h = (19 * a + b - d - g + 15) % 30;
+      const i = Math.floor(c / 4);
+      const k = c % 4;
+      const l = (32 + 2 * e + 2 * i - h - k) % 7;
+      const m = Math.floor((a + 11 * h + 22 * l) / 451);
+      const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+      const day = ((h + l - 7 * m + 114) % 31) + 1;
+
+      const easter = new Date(year, month, day);
+      const juevesSanto = new Date(easter);
+      juevesSanto.setDate(easter.getDate() - 3);
+      const viernesSanto = new Date(easter);
+      viernesSanto.setDate(easter.getDate() - 2);
+
+      holidays[formatDateKey(juevesSanto.getFullYear(), juevesSanto.getMonth(), juevesSanto.getDate())] = "Jueves Santo";
+      holidays[formatDateKey(viernesSanto.getFullYear(), viernesSanto.getMonth(), viernesSanto.getDate())] = "Viernes Santo";
+
+      return holidays;
+    }
+
+    // Persistencia local inmediata
+    function loadLocalAppointments() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveLocalAppointments() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appointments));
+    }
+
+    // Sincronización con Supabase (Base de datos permanente en la nube)
+    async function loadFromCloud() {
+      if (!supabaseClient) return;
+      const statusEl = document.getElementById("syncStatus");
+      statusEl.textContent = "Sincronizando nube · Costa Rica";
+
+      const { data, error } = await supabaseClient
+        .from("citas_andrea")
+        .select("id, fecha, nombre")
+        .order("created_at", { ascending: true });
+
+      if (!error && data) {
+        const grouped = {};
+        data.forEach((row) => {
+          if (!grouped[row.fecha]) grouped[row.fecha] = [];
+          grouped[row.fecha].push({ id: row.id, name: row.nombre });
+        });
+        appointments = grouped;
+        saveLocalAppointments();
+        renderAll();
+        statusEl.textContent = "Nube conectada y respaldada · CR";
+      } else {
+        statusEl.textContent = "Modo local activo · Costa Rica";
+      }
+    }
+
+    async function insertToCloud(items, dateKey) {
+      if (!supabaseClient) return;
+      const rows = items.map((item) => ({
+        id: item.id,
+        fecha: dateKey,
+        nombre: item.name
+      }));
+      await supabaseClient.from("citas_andrea").insert(rows);
+    }
+
+    async function deleteFromCloud(id) {
+      if (!supabaseClient) return;
+      await supabaseClient.from("citas_andrea").delete().eq("id", id);
+    }
+
+    // Mensaje flotante de confirmación
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 1900);
+    }
+
+    // Dibujar calendario mensual
+    function renderCalendar() {
+      const monthNames = [
+        "enero", "febrero", "marzo", "abril", "mayo", "junio",
+        "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"
+      ];
+      document.getElementById("monthLabel").textContent = `${monthNames[currentMonth]} ${currentYear}`;
+
+      const grid = document.getElementById("calendarGrid");
+      grid.innerHTML = "";
+
+      const holidays = getCostaRicaHolidays(currentYear);
+      const firstDayIndex = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // Lunes = 0
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const todayKey = formatDateKey(today.getFullYear(), today.getMonth(), today.getDate());
+
+      for (let i = 0; i < firstDayIndex; i++) {
+        const empty = document.createElement("div");
+        empty.className = "day-cell empty";
+        grid.appendChild(empty);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateKey = formatDateKey(currentYear, currentMonth, day);
+        const dayItems = appointments[dateKey] || [];
+        const holidayName = holidays[dateKey];
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "day-cell";
+        if (dateKey === todayKey) cell.classList.add("is-today");
+        if (dateKey === selectedDateKey) cell.classList.add("is-selected");
+        if (holidayName) cell.classList.add("is-holiday");
+
+        const num = document.createElement("div");
+        num.className = "day-num";
+        num.textContent = day;
+
+        const indicators = document.createElement("div");
+        indicators.className = "day-indicators";
+
+        if (holidayName) {
+          const hTag = document.createElement("div");
+          hTag.className = "holiday-dot";
+          hTag.textContent = "Feriado";
+          indicators.appendChild(hTag);
+        }
+
+        if (dayItems.length > 0) {
+          const badge = document.createElement("div");
+          badge.className = "count-badge";
+          badge.textContent = dayItems.length;
+          indicators.appendChild(badge);
+        }
+
+        cell.appendChild(num);
+        cell.appendChild(indicators);
+
+        cell.addEventListener("click", () => {
+          selectedDateKey = dateKey;
+          pendingDeleteId = null;
+          renderAll();
+        });
+
+        grid.appendChild(cell);
+      }
+    }
+
+    // Dibujar panel del día seleccionado
+    function renderDayPanel() {
+      const [y, m, d] = selectedDateKey.split("-").map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const formatted = dateObj.toLocaleDateString("es-CR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      });
+      document.getElementById("selectedDateTitle").textContent = formatted;
+
+      const holidays = getCostaRicaHolidays(y);
+      const holidayBadgeContainer = document.getElementById("holidayBadgeContainer");
+      holidayBadgeContainer.innerHTML = "";
+
+      if (holidays[selectedDateKey]) {
+        const badge = document.createElement("span");
+        badge.className = "holiday-banner";
+        badge.textContent = `🇨🇷 Feriado: ${holidays[selectedDateKey]}`;
+        holidayBadgeContainer.appendChild(badge);
+      }
+
+      const dayItems = appointments[selectedDateKey] || [];
+      document.getElementById("totalCountPill").textContent =
+        dayItems.length === 1 ? "1 persona" : `${dayItems.length} personas`;
+
+      const listEl = document.getElementById("bookedList");
+      listEl.innerHTML = "";
+
+      if (dayItems.length === 0) {
+        const emptyMsg = document.createElement("div");
+        emptyMsg.className = "empty-day-msg";
+        emptyMsg.textContent = "Sin personas agendadas en esta fecha.";
+        listEl.appendChild(emptyMsg);
+      } else {
+        dayItems.forEach((person, idx) => {
+          const card = document.createElement("div");
+          card.className = "person-card";
+
+          const info = document.createElement("div");
+          info.className = "person-info";
+
+          const numBadge = document.createElement("span");
+          numBadge.className = "person-index";
+          numBadge.textContent = idx + 1;
+
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = person.name;
+
+          info.appendChild(numBadge);
+          info.appendChild(nameSpan);
+
+          // Doble confirmación para evitar borrados por accidente
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          const isConfirming = pendingDeleteId === person.id;
+          delBtn.className = isConfirming ? "btn-delete confirming" : "btn-delete";
+          delBtn.textContent = isConfirming ? "¿Confirmar?" : "Quitar";
+
+          delBtn.addEventListener("click", async () => {
+            if (pendingDeleteId !== person.id) {
+              pendingDeleteId = person.id;
+              renderDayPanel();
+              return;
+            }
+            pendingDeleteId = null;
+            appointments[selectedDateKey] = (appointments[selectedDateKey] || []).filter(
+              (item) => item.id !== person.id
+            );
+            if (appointments[selectedDateKey].length === 0) {
+              delete appointments[selectedDateKey];
+            }
+            saveLocalAppointments();
+            renderAll();
+            showToast("Cita eliminada");
+            await deleteFromCloud(person.id);
+          });
+
+          card.appendChild(info);
+          card.appendChild(delBtn);
+          listEl.appendChild(card);
+        });
+      }
+    }
+
+    // Crear campos múltiples para anotar varias personas de una vez
+    function initInputFields(count = 3) {
+      const container = document.getElementById("inputsContainer");
+      container.innerHTML = "";
+      const savedDrafts = JSON.parse(localStorage.getItem(DRAFT_KEY) || "[]");
+      const total = Math.max(count, savedDrafts.length);
+
+      for (let i = 0; i < total; i++) {
+        appendSingleInput(i + 1, savedDrafts[i] || "");
+      }
+    }
+
+    function appendSingleInput(number, initialValue = "") {
+      const container = document.getElementById("inputsContainer");
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "person-input";
+      input.placeholder = `Nombre de persona ${number}...`;
+      input.value = initialValue;
+
+      // Guarda borrador mientras escribe para que no se pierda si cierra el iPhone
+      input.addEventListener("input", saveDraftInputs);
+      container.appendChild(input);
+    }
+
+    function saveDraftInputs() {
+      const values = Array.from(document.querySelectorAll(".person-input")).map((el) => el.value);
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(values));
+    }
+
+    function renderAll() {
+      renderCalendar();
+      renderDayPanel();
+    }
+
+    // Eventos de botones
+    document.getElementById("btnPrev").addEventListener("click", () => {
+      currentMonth--;
+      if (currentMonth < 0) {
+        currentMonth = 11;
+        currentYear--;
+      }
+      renderCalendar();
+    });
+
+    document.getElementById("btnNext").addEventListener("click", () => {
+      currentMonth++;
+      if (currentMonth > 11) {
+        currentMonth = 0;
+        currentYear++;
+      }
+      renderCalendar();
+    });
+
+    document.getElementById("btnToday").addEventListener("click", () => {
+      const now = new Date();
+      currentYear = now.getFullYear();
+      currentMonth = now.getMonth();
+      selectedDateKey = formatDateKey(currentYear, currentMonth, now.getDate());
+      renderAll();
+    });
+
+    document.getElementById("btnAddField").addEventListener("click", () => {
+      const currentCount = document.querySelectorAll(".person-input").length;
+      appendSingleInput(currentCount + 1);
+    });
+
+    document.getElementById("bookingForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const inputs = Array.from(document.querySelectorAll(".person-input"));
+      const names = inputs.map((el) => el.value.trim()).filter(Boolean);
+
+      if (names.length === 0) {
+        showToast("Escribe al menos un nombre");
+        return;
+      }
+
+      if (!appointments[selectedDateKey]) {
+        appointments[selectedDateKey] = [];
+      }
+
+      const newItems = names.map((name) => ({
+        id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
+        name
+      }));
+
+      appointments[selectedDateKey].push(...newItems);
+      saveLocalAppointments();
+      localStorage.removeItem(DRAFT_KEY);
+      initInputFields(3);
+      renderAll();
+      showToast("Citas guardadas");
+
+      await insertToCloud(newItems, selectedDateKey);
+    });
+
+    // Inicialización
+    initInputFields(3);
+    renderAll();
+    loadFromCloud();
+  </script>
+</body>
+</html>
